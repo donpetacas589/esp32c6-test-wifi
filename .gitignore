@@ -3,3 +3,10 @@
 .vscode/c_cpp_properties.json
 .vscode/launch.json
 .vscode/ipch
+
+# Node
+node_modules/
+*.db
+*.sqlite
+.env
+npm-debug.log*

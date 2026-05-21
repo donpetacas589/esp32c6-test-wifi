@@ -6,6 +6,7 @@
 #include "config.h"
 #include "gesture.h"
 #include "iir_filter.h"
+#include "wifi_speedtest.h"
 
 // ─── Hardware ─────────────────────────────────────────────
 MPU6050 mpu(Wire);
@@ -14,8 +15,8 @@ MPU6050 mpu(Wire);
 static ButterworthLPF lpf(200.0f, 8.0f, 3);
 
 // ─── MQTT ─────────────────────────────────────────────────
-static WiFiClient   _wifiClient;
-static PubSubClient _mqtt(_wifiClient);
+WiFiClient   _wifiClient;
+PubSubClient mqtt(_wifiClient);
 
 // ─── Timing ───────────────────────────────────────────────
 static const unsigned long INTERVAL_MS = 1000 / PUBLISH_HZ;
@@ -28,12 +29,12 @@ static unsigned long _lastGyro = 0;
 
 // ─── MQTT reconnect ───────────────────────────────────────
 static void _reconnect() {
-    while (!_mqtt.connected()) {
+    while (!mqtt.connected()) {
         Serial.print("[MQTT] Conectando...");
-        if (_mqtt.connect(MQTT_CLIENT_ID)) {
+        if (mqtt.connect(MQTT_CLIENT_ID)) {
             Serial.println(" OK");
         } else {
-            Serial.printf(" fallo rc=%d, reintento en 3s\n", _mqtt.state());
+            Serial.printf(" fallo rc=%d, reintento en 3s\n", mqtt.state());
             delay(3000);
         }
     }
@@ -70,17 +71,21 @@ void setup() {
     }
     Serial.printf("\n[WiFi] IP: %s\n", WiFi.localIP().toString().c_str());
 
-    _mqtt.setServer(MQTT_BROKER, MQTT_PORT);
-    _mqtt.setBufferSize(256);
+    mqtt.setServer(MQTT_BROKER, MQTT_PORT);
+    mqtt.setBufferSize(256);
     _reconnect();
+
+    wifi_speedtest_init();
 
     _lastGyro = micros();
     Serial.println("[OK] Sistema listo.");
 }
 
 void loop() {
-    if (!_mqtt.connected()) _reconnect();
-    _mqtt.loop();
+    if (!mqtt.connected()) _reconnect();
+    mqtt.loop();
+
+    wifi_speedtest_loop();
 
     // Actualizar datos del sensor
     mpu.update();
@@ -123,10 +128,10 @@ void loop() {
             snprintf(cmdMsg, sizeof(cmdMsg), "S");
         } else {
             snprintf(cmdMsg, sizeof(cmdMsg), "V%d", g_res.velocity);
-            _mqtt.publish(TOPIC_CMD, cmdMsg);
+            mqtt.publish(TOPIC_CMD, cmdMsg);
             snprintf(cmdMsg, sizeof(cmdMsg), "%c", g_res.cmd);
         }
-        _mqtt.publish(TOPIC_CMD, cmdMsg);
+        mqtt.publish(TOPIC_CMD, cmdMsg);
 
         char tele[220];
         snprintf(tele, sizeof(tele),
@@ -137,7 +142,9 @@ void loop() {
             fil[0], fil[1], fil[2],
             g_res.cmd, g_res.velocity
         );
-        _mqtt.publish(TOPIC_TELE_G, tele);
+        mqtt.publish(TOPIC_TELE_G, tele);
+
+        wifi_speedtest_increment_mqtt_count();
 
         Serial.printf("P:%6.1f R:%6.1f -> %c vel:%3d\n",
                       _pitch, _roll, g_res.cmd, g_res.velocity);

@@ -33,3 +33,11 @@
 
 // Frecuencia de publicación MQTT
 #define PUBLISH_HZ    20      // 20 Hz → cada 50 ms
+
+// ─────────────────────────────────────────
+//  WiFi SpeedTest
+// ─────────────────────────────────────────
+#define WIFI_TEST_INTERVAL_S   300      // Cada 5 minutos
+#define WIFI_TEST_PAYLOAD_SIZE 10240    // 10KB para throughput
+#define WIFI_TEST_PING_COUNT   5        // Pings para jitter
+#define WIFI_TEST_SERVER       "10.184.83.19:3000"  // Backend
